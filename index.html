@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>จิ๊กซอ 20×20</title>
+  <style>
+    :root {
+      --bg:#f3f1eb; --paper:#fff; --ink:#20231f; --line:#d8d5cd;
+      --red:#ef5b5b; --blue:#4787df; --green:#27a878; --purple:#9a67c7;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; font-family:system-ui,"Noto Sans Thai",sans-serif; color:var(--ink); background:var(--bg); }
+    .topbar { height:64px; display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:var(--paper); border-bottom:1px solid var(--line); }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:800; }
+    .brandmark { width:38px; height:38px; display:grid; place-items:center; border-radius:10px; background:#252925; color:white; font-size:20px; }
+    .turn { font-size:13px; color:#72766f; }
+    .layout { display:grid; grid-template-columns:minmax(520px,1fr) 300px; gap:16px; max-width:1180px; margin:16px auto; padding:0 16px; }
+    .board-card { background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:12px; box-shadow:0 8px 25px rgba(40,40,30,.05); overflow:auto; }
+    #board { display:grid; grid-template-columns:24px repeat(20,26px); grid-template-rows:24px repeat(20,26px); width:max-content; margin:auto; user-select:none; }
+    .head { display:grid; place-items:center; color:#92958e; font-size:10px; }
+    .cell { width:26px; height:26px; border:1px solid #e4e1da; background:#faf9f6; cursor:pointer; transition:.08s; }
+    .cell:hover { filter:brightness(.94); }
+    .cell.star { background:#f5c94e; border-radius:3px; }
+    .cell.ring { background:#fff4bd; }
+    .cell.preview { outline:3px solid #1e211e; outline-offset:-3px; filter:saturate(1.2); }
+    .cell.invalid { outline:3px solid #d85b54; outline-offset:-3px; }
+    .side { display:flex; flex-direction:column; gap:10px; }
+    .card { background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:14px; }
+    .card h3 { margin:0 0 10px; font-size:13px; letter-spacing:.04em; color:#7b7e77; }
+    .player { display:grid; grid-template-columns:10px 1fr auto; align-items:center; gap:8px; padding:7px 8px; border-radius:8px; margin-bottom:5px; font-size:13px; }
+    .player.active { background:#f1efe8; font-weight:700; }
+    .dot { width:8px; height:8px; border-radius:50%; }
+    .piece { min-height:78px; display:flex; align-items:center; gap:12px; }
+    .preview-grid { display:grid; gap:2px; width:max-content; }
+    .mini { width:12px; height:12px; border-radius:2px; }
+    .controls { display:flex; gap:6px; flex-wrap:wrap; }
+    button { border:1px solid var(--line); background:white; color:var(--ink); border-radius:8px; padding:8px 10px; font:inherit; cursor:pointer; }
+    button:hover { background:#f5f4ef; } button:disabled { opacity:.42; cursor:not-allowed; }
+    button.primary { background:#252925; color:white; border-color:#252925; }
+    .buy { display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px; }
+    .buy button { padding:7px 3px; font-size:12px; }
+    #status { min-height:34px; font-size:13px; line-height:1.35; color:#666b63; }
+    .settings { display:grid; gap:8px; }
+    .settings label { display:flex; justify-content:space-between; align-items:center; font-size:13px; }
+    select { border:1px solid var(--line); border-radius:7px; padding:6px; background:white; }
+    .modal { position:fixed; inset:0; z-index:20; display:none; place-items:center; background:rgba(20,22,20,.4); }
+    .modal.show { display:grid; }
+    .dialog { width:min(420px,calc(100vw - 30px)); background:white; border-radius:16px; padding:22px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+    .dialog h2 { margin:0 0 8px; } .dialog p { color:#73776f; }
+    @media (max-width:900px) { .layout { grid-template-columns:1fr; } .side { display:grid; grid-template-columns:1fr 1fr; } }
+    @media (max-width:620px) { .topbar { height:auto; }.layout { padding:0 8px; margin:8px auto; }.side { grid-template-columns:1fr; }.board-card { padding:6px; } #board { transform-origin:left top; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="brandmark">▦</div><div>จิ๊กซอ 20×20</div></div>
+    <div class="turn" id="turnLabel">รอบ 1 · 7 รอบ</div>
+  </header>
+  <main class="layout">
+    <section class="board-card"><div id="board"></div></section>
+    <aside class="side">
+      <section class="card">
+        <h3>ผู้เล่น</h3>
+        <div id="scores"></div>
+      </section>
+      <section class="card">
+        <h3 id="pieceTitle">จิ๊กซอที่กำลังวาง</h3>
+        <div class="piece"><div id="piecePreview"></div><div><b id="pieceName">—</b><div id="status">เลือกผู้เล่นและเริ่มเกม</div></div></div>
+        <div class="controls" style="margin-top:8px">
+          <button id="rotate" title="หมุน">↻ หมุน</button>
+          <button id="flip" title="พลิก">⇋ พลิก</button>
+          <button id="place" class="primary">วาง</button>
+          <button id="end">จบรอบ</button>
+        </div>
+      </section>
+      <section class="card">
+        <h3>แต้มแลกจิ๊กซอ <span id="budget">6/6</span></h3>
+        <div class="buy">
+          <button data-buy="easy">ง่าย · 1</button>
+          <button data-buy="medium">กลาง · 2</button>
+          <button data-buy="hard">ยาก · 4</button>
+        </div>
+      </section>
+      <section class="card">
+        <h3>ตั้งค่า</h3>
+        <div class="settings">
+          <label>โหมด
+            <select id="modeSelect"><option value="solo">เดี่ยว 4 คน</option><option value="team">ทีม 2 ทีม</option></select>
+          </label>
+          <button id="restart">เริ่มเกมใหม่</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <div class="modal" id="modal"><div class="dialog"><h2 id="modalTitle"></h2><p id="modalText"></p><button class="primary" id="modalOk">เริ่มเล่น</button></div></div>
+  <script>
+    const N=20, ROUNDS=7, letters='ABCDEFGHIJKLMNOPQRST';
+    const colors=['#ef5b5b','#4787df','#27a878','#9a67c7'];
+    const names=['แดง','น้ำเงิน','เขียว','ม่วง'];
+    const shapes={
+      easy:[[ [0,0] ],[[0,0],[0,1]],[[0,0],[1,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[1,1]]],
+      medium:[[[0,0],[0,1],[0,2],[0,3]],[[0,0],[0,1],[1,0],[1,1]],[[0,0],[1,0],[1,1],[2,1]],[[0,1],[1,0],[1,1],[1,2]],[[0,0],[0,1],[1,1],[2,1],[2,2]]],
+      hard:[[[0,0],[0,1],[0,2],[0,3],[0,4]],[[0,0],[1,0],[2,0],[2,1],[2,2]],[[0,0],[0,1],[1,1],[2,1],[2,2]],[[0,0],[0,2],[1,0],[1,1],[1,2]],[[0,1],[1,0],[1,1],[1,2],[2,1]]]
+    };
+    const stars=[];
+    [['C3','J3','R3','G5','N5','E7','P7','C10','J10','R10','E14','P14','G16','N16','C18','J18','R18']].forEach(list=>{
+      list.forEach((name,i)=>{ const c=letters.indexOf(name[0]), r=Number(name.slice(1))-1; stars.push({r,c,index:i}); });
+    });
+    let board, pieces, current=0, round=1, budget=6, placed=false, piece=null, hover=null, teamMode=false;
+    function init(){
+      board=Array.from({length:N},()=>Array(N).fill(null));
+      pieces={};
+      current=0; round=1; budget=6; placed=false; hover=null;
+      teamMode=document.getElementById('modeSelect').value==='team';
+      createBoard(); newPiece('easy'); render();
+      showModal('พร้อมเริ่มเกม','ผู้เล่นแดงเริ่มวางจิ๊กซอบนกระดาน 20×20','เริ่มเล่น');
+    }
+    function createBoard(){
+      const el=document.getElementById('board'); el.innerHTML='';
+      el.appendChild(document.createElement('div'));
+      for(let c=0;c<N;c++){const h=document.createElement('div');h.className='head';h.textContent=letters[c];el.appendChild(h)}
+      for(let r=0;r<N;r++){
+        const h=document.createElement('div');h.className='head';h.textContent=r+1;el.appendChild(h);
+        for(let c=0;c<N;c++){
+          const d=document.createElement('div');d.className='cell';d.dataset.r=r;d.dataset.c=c;
+          d.addEventListener('mouseenter',()=>{hover={r,c};renderPreview()});
+          d.addEventListener('mouseleave',()=>{hover=null;renderPreview()});
+          d.addEventListener('click',()=>placeCell(r,c));
+          el.appendChild(d);
+        }
+      }
+    }
+    function isStar(r,c){return stars.some(s=>s.r===r&&s.c===c)}
+    function aroundStar(r,c){return stars.some(s=>Math.abs(s.r-r)<=1&&Math.abs(s.c-c)<=1)}
+    function normalize(s){
+      const mr=Math.min(...s.map(p=>p[0]),0), mc=Math.min(...s.map(p=>p[1]),0);
+      return s.map(p=>[p[0]-mr,p[1]-mc]);
+    }
+    function rotate(){piece=normalize(piece.map(p=>[-p[1],p[0]]));renderPiece();renderPreview()}
+    function flip(){piece=normalize(piece.map(p=>[p[0],-p[1]]));renderPiece();renderPreview()}
+    function newPiece(kind){
+      const pool=shapes[kind], shape=pool[Math.floor(Math.random()*pool.length)];
+      piece=normalize(shape.map(p=>[p[0],p[1]]));
+      document.getElementById('pieceName').textContent={easy:'จิ๊กซอง่าย',medium:'จิ๊กซอกลาง',hard:'จิ๊กซอยาก'}[kind];
+      renderPiece();
+    }
+    function pieceCells(r,c){
+      if(!piece)return[];
+      return piece.map(p=>[r+p[0],c+p[1]]);
+    }
+    function valid(r,c){
+      if(!piece)return false;
+      const cells=pieceCells(r,c);
+      if(!cells.every(([y,x])=>y>=0&&x>=0&&y<N&&x<N&&board[y][x]==null&&!isStar(y,x)))return false;
+      if(!placed) return true;
+      return cells.some(([y,x])=>[[1,0],[-1,0],[0,1],[0,-1]].some(([dy,dx])=>y+dy>=0&&x+dx>=0&&y+dy<N&&x+dx<N&&board[y+dy][x+dx]==current));
+    }
+    function placeCell(r,c){
+      if(!valid(r,c)){document.getElementById('status').textContent='วางไม่ตรงกติกา: ไม่ทับช่อง ★ หรือช่องที่มีจิ๊กซอ';return}
+      const id=++window.nextId||1; window.nextId=id;
+      pieceCells(r,c).forEach(([y,x])=>board[y][x]=current);
+      pieces[id]={o:current,cells:pieceCells(r,c)};
+      placed=true;
+      document.getElementById('status').textContent=`วางแล้วที่ ${letters[c]}${r+1}`;
+      newPiece(['easy','medium','hard'][Math.floor(Math.random()*3)]);
+      render();
+    }
+    function endTurn(){
+      if(!placed){document.getElementById('status').textContent='ต้องวางจิ๊กซออย่างน้อย 1 ชิ้นก่อนจบตา';return}
+      placed=false; budget=6;
+      if(current===3)round++;
+      if(round>ROUNDS){showEnd();return}
+      current=(current+1)%4;
+      newPiece('easy'); render();
+    }
+    function buy(kind){
+      const cost={easy:1,medium:2,hard:4}[kind];
+      if(budget<cost){document.getElementById('status').textContent='แต้มแลกจิ๊กซอไม่พอ';return}
+      budget-=cost; newPiece(kind); render();
+    }
+    function score(){
+      const counts=[0,0,0,0], squares=[0,0,0,0];
+      Object.values(pieces).forEach(p=>{counts[p.o]+=p.cells.length});
+      for(let k=0;k<4;k++)for(let r=0;r+k<N;r++)for(let c=0;c+k<N;c++){
+        let ok=true;
+        for(let y=r;y<r+k&&ok;y++)for(let x=c;x<c+k;x++)if(board[y][x]!==k){ok=false;break}
+        if(ok)squares[k]++;
+      }
+      return counts.map((cells,i)=>cells+squares[i]*5);
+    }
+    function showEnd(){
+      const s=score(), max=Math.max(...s);
+      const winners=s.map((v,i)=>v===max?names[i]:null).filter(Boolean).join(' และ ');
+      showModal('จบเกม',`ผู้ชนะ: ${winners} (${max} แต้ม)`,'เล่นอีกครั้ง');
+    }
+    function showModal(title,text,button){
+      document.getElementById('modalTitle').textContent=title;
+      document.getElementById('modalText').textContent=text;
+      document.getElementById('modalOk').textContent=button;
+      document.getElementById('modal').classList.add('show');
+    }
+    function renderPiece(){
+      const el=document.getElementById('piecePreview'); el.innerHTML='';
+      const mr=Math.max(...piece.map(p=>p[0]))+1, mc=Math.max(...piece.map(p=>p[1]))+1;
+      el.style.display='grid';el.style.gridTemplateColumns=`repeat(${mc},12px)`;el.style.gap='2px';
+      for(let r=0;r<mr;r++)for(let c=0;c<mc;c++){
+        const d=document.createElement('div');d.className='mini';
+        d.style.background=piece.some(p=>p[0]==r&&p[1]==c)?colors[current]:'transparent';el.appendChild(d);
+      }
+    }
+    function renderPreview(){
+      const el=document.getElementById('board'); if(!el)return;
+      el.querySelectorAll('.preview,.invalid').forEach(d=>d.classList.remove('preview','invalid'));
+      if(!hover||!piece)return;
+      const ok=valid(hover.r,hover.c);
+      pieceCells(hover.r,hover.c).forEach(([r,c])=>{
+        if(r>=0&&c>=0&&r<N&&c<N){const d=el.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);if(d)d.classList.add(ok?'preview':'invalid')}
+      });
+    }
+    function render(){
+      document.getElementById('turnLabel').textContent=`รอบ ${Math.min(round,ROUNDS)} · ${names[current]}เดิน`;
+      document.getElementById('budget').textContent=`${budget}/6`;
+      const s=score();
+      document.getElementById('scores').innerHTML=names.map((n,i)=>`<div class="player ${i===current?'active':''}"><span class="dot" style="background:${colors[i]}"></span><span>${n}</span><b>${s[i]} แต้ม</b></div>`).join('');
+      const el=document.getElementById('board');
+      el.querySelectorAll('.cell').forEach(d=>{
+        const r=+d.dataset.r,c=+d.dataset.c,v=board[r][c];
+        d.style.background=v===null?(isStar(r,c)?'#f5c94e':aroundStar(r,c)?'#fff4bd':''):colors[v];
+        d.textContent=isStar(r,c)?'★':v!==null?'●':'';
+        d.className='cell'+(isStar(r,c)?' star':'')+(aroundStar(r,c)&&!isStar(r,c)?' ring':'');
+      });
+      renderPiece();renderPreview();
+    }
+    document.getElementById('rotate').onclick=rotate;
+    document.getElementById('flip').onclick=flip;
+    document.getElementById('place').onclick=()=>{if(hover)placeCell(hover.r,hover.c)};
+    document.getElementById('end').onclick=endTurn;
+    document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buy(b.dataset.buy));
+    document.getElementById('restart').onclick=()=>init();
+    document.getElementById('modeSelect').onchange=()=>init();
+    document.getElementById('modalOk').onclick=()=>document.getElementById('modal').classList.remove('show');
+    window.nextId=0;
+    init();
+  </script>
+</body>
+</html>
